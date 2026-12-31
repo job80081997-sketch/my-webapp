@@ -3,88 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <title>アニメーションあみだおみくじ</title>
-  <style>
-    body {
-      font-family: "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      background-color: #f9f9fb;
-      margin: 0;
-      padding: 12px 20px;
-      min-height: 100vh;
-      box-sizing: border-box;
-      color: #333;
-    }
-    /* タイトル・結果・作り直すボタンを横並びにするヘッダー */
-    .header-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      width: 440px;
-      margin-bottom: 12px;
-      gap: 8px;
-    }
-    h1 {
-      font-size: 20px;
-      margin: 0;
-      white-space: nowrap;
-    }
-    #result-message {
-      font-size: 16px;
-      font-weight: bold;
-      color: #d63031;
-      text-align: center;
-      flex: 1;
-      white-space: nowrap;
-    }
-    .buttons {
-      display: flex;
-      gap: 44px;
-      margin-bottom: 8px;
-    }
-    button {
-      width: 66px;
-      height: 38px;
-      font-size: 16px;
-      font-weight: bold;
-      cursor: pointer;
-      background-color: #ff6b6b;
-      color: white;
-      border: none;
-      border-radius: 8px;
-      transition: background-color 0.2s, transform 0.1s;
-    }
-    button:hover:not(:disabled) {
-      background-color: #ee5253;
-      transform: translateY(-2px);
-    }
-    button:disabled {
-      background-color: #ccc;
-      cursor: not-allowed;
-    }
-    #reset-btn {
-      width: auto;
-      padding: 0 14px;
-      height: 36px;
-      font-size: 14px;
-      background-color: #576574;
-      white-space: nowrap;
-    }
-    #reset-btn:hover:not(:disabled) {
-      background-color: #222f3e;
-    }
-    canvas {
-      background-color: white;
-      border-radius: 12px;
-      box-shadow: 0 4px 15px rgba(0,0,0,0.08);
-    }
-  </style>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-  <!-- タイトル・結果・作り直すボタンを横に配置 -->
+  <!-- タイトル・結果・作り直すボタン -->
   <div class="header-bar">
     <h1>あみだおみくじ</h1>
     <div id="result-message">番号を選んでください</div>
@@ -96,10 +19,11 @@
     <button onclick="startGame(1)">2</button>
     <button onclick="startGame(2)">3</button>
     <button onclick="startGame(3)">4</button>
+    <button onclick="startGame(4)">5</button>
   </div>
 
-  <!-- 1画面に収まりやすいよう高さを540に調整 -->
-  <canvas id="canvas" width="440" height="540"></canvas>
+  <!-- 描画領域（CSSで画面幅に合わせて縮小） -->
+  <canvas id="canvas" width="550" height="540"></canvas>
 
   <script>
     const canvas = document.getElementById('canvas');
@@ -108,19 +32,20 @@
     const choiceButtons = document.querySelectorAll('.buttons button');
 
     // 基本設定
-    const cols = 4;
-    const colX = new Array(55, 165, 275, 385);
+    const cols = 5;
+    const colX = new Array(45, 160, 275, 390, 505);
     const startY = 40;
     const endY = 465; // 1画面に収まる高さに調整
-    const fallbackIcons = new Array('○', '△', '□', '☆');
-    const baseResults = new Array('1万円', '5千円', '千円', '5百円');
+    const fallbackIcons = new Array('○', '△', '□', '☆', '◇');
+    const baseResults = new Array('1万円', '7千円', '5千円', '3千円', '千円');
 
-    // ★ここに各列（1〜4列目）の画像パスまたはURLを指定してください
+    // ★ここに各列（1〜5列目）の画像パスまたはURLを指定してください
     const iconUrls = new Array(
       'icon1.png', // 1列目の画像
       'icon2.png', // 2列目の画像
       'icon3.png', // 3列目の画像
-      'icon4.png'  // 4列目の画像
+      'icon4.png', // 4列目の画像
+      'icon5.png'  // 5列目の画像
     );
 
     // 画像の事前読み込み処理
@@ -140,7 +65,7 @@
     let pathPoints = new Array();
     let animationId = null;
 
-    // どの列から始めても全4列を通過するかチェックする関数
+    // どの列から始めても全5列を通過するかチェックする関数
     function visitsAllColumns(bridgeList) {
       for (let start = 0; start < cols; start++) {
         let col = start;
@@ -176,11 +101,13 @@
       // 結果の並び順を固定
       results = [...baseResults];
 
-      // 全15段の横線を生成（78pxから25px間隔で15本）
-      const availableCols = new Array(0, 1, 2);
-      const totalSteps = 15;
+      // 全20段の横線を生成（横移動の機会を約5回分追加）
+      const availableCols = new Array(0, 1, 2, 3);
+      const totalSteps = 20;
       const firstBridgeY = 78;
-      const stepGap = 25;
+      // 最後の横線が従来と同じ高さ付近に収まるよう間隔を自動調整
+      const lastBridgeY = 428;
+      const stepGap = (lastBridgeY - firstBridgeY) / (totalSteps - 1);
 
       let valid = false;
       while (!valid) {
@@ -318,7 +245,7 @@
         }
 
         const img = iconImages[displayCol];
-        const iconSize = 56;
+        const iconSize = 100;
 
         if (img && img.complete && img.naturalWidth > 0) {
           ctx.drawImage(
