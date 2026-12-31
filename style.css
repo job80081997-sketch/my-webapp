@@ -1,119 +1,45 @@
-/* 基本レイアウト */
 * { box-sizing: border-box; }
-
-html {
-  min-width: 320px;
-  background: #f9f9fb;
-}
-
+html { min-width: 320px; background: #f9f9fb; }
 body {
-  font-family: "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN",
-    "Hiragino Sans", Meiryo, sans-serif;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 100vh;
-  margin: 0;
-  padding: 12px;
-  color: #333;
-  background: #f9f9fb;
+  font-family: "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-height: 100vh; margin: 0; padding: 8px 12px; color: #333; background: #f9f9fb;
 }
-
-/* PCでは従来の表示を約90%にして、ブラウザズーム100%で収まりやすく */
 .header-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  width: min(100%, 495px);
-  margin-bottom: 10px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: min(100%, 495px); margin-bottom: 8px;
 }
-
-h1 {
-  flex: 0 0 auto;
-  margin: 0;
-  font-size: clamp(17px, 2.7vw, 18px);
-  white-space: nowrap;
-}
-
+h1 { flex: 0 0 auto; margin: 0; font-size: clamp(18px, 3vw, 20px); white-space: nowrap; }
 #result-message {
-  flex: 1 1 auto;
-  min-width: 0;
-  color: #d63031;
-  font-size: clamp(12px, 2.2vw, 14px);
-  font-weight: bold;
-  text-align: center;
-  overflow-wrap: anywhere;
+  flex: 1 1 auto; min-width: 0; color: #d63031; font-size: clamp(13px, 2.5vw, 16px);
+  font-weight: bold; text-align: center; overflow-wrap: anywhere;
 }
-
 .buttons {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: clamp(6px, 1.8vw, 16px);
-  width: min(100%, 495px);
-  margin-bottom: 8px;
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(6px, 2vw, 18px);
+  width: min(100%, 495px); margin-bottom: 7px;
 }
-
 button {
-  min-width: 0;
-  min-height: 38px;
-  padding: 5px 8px;
-  border: 0;
-  border-radius: 7px;
-  color: #fff;
-  background: #ff6b6b;
-  font-size: 15px;
-  font-weight: bold;
-  cursor: pointer;
-  touch-action: manipulation;
-  transition: background-color .2s, transform .1s;
+  min-width: 0; min-height: 36px; padding: 5px 8px; border: 0; border-radius: 8px;
+  color: #fff; background: #ff6b6b; font-size: 16px; font-weight: bold; cursor: pointer;
+  touch-action: manipulation; transition: background-color .2s, transform .1s;
 }
-
-button:hover:not(:disabled) {
-  background: #ee5253;
-  transform: translateY(-2px);
-}
-
-button:focus-visible {
-  outline: 3px solid #2f3640;
-  outline-offset: 3px;
-}
-
-button:disabled {
-  background: #ccc;
-  cursor: not-allowed;
-}
-
+button:hover:not(:disabled) { background: #ee5253; transform: translateY(-2px); }
+button:focus-visible { outline: 3px solid #2f3640; outline-offset: 3px; }
+button:disabled { background: #ccc; cursor: not-allowed; }
 #reset-btn {
-  flex: 0 0 auto;
-  width: auto;
-  min-height: 34px;
-  padding: 5px 10px;
-  background: #576574;
-  font-size: 13px;
-  white-space: nowrap;
+  flex: 0 0 auto; width: auto; min-height: 32px; padding: 4px 10px;
+  background: #576574; font-size: 14px; white-space: nowrap;
 }
-
-#reset-btn:hover:not(:disabled) {
-  background: #222f3e;
-}
-
-/* 描画座標550×540は維持し、表示サイズだけ約90%に縮小 */
+#reset-btn:hover:not(:disabled) { background: #222f3e; }
+/* canvas内部の550×540座標を維持して、表示サイズだけ画面幅に合わせる */
 canvas {
-  display: block;
-  width: min(100%, 495px);
-  height: auto;
-  background: #fff;
-  border-radius: 10px;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, .08);
+  display: block; width: min(100%, 495px); height: auto; background: #fff;
+  border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,.08);
 }
-
-/* スマートフォンでは画面幅を優先して最大限活用 */
-@media (max-width: 480px) {
+@media (max-width: 600px) {
   body {
     justify-content: flex-start;
-    padding: 12px 10px 20px;
+    padding: max(10px, env(safe-area-inset-top)) 10px max(18px, env(safe-area-inset-bottom));
   }
 
   .header-bar {
@@ -124,44 +50,48 @@ canvas {
     margin-bottom: 10px;
   }
 
-  h1 { font-size: 18px; }
+  h1 { font-size: clamp(18px, 5vw, 22px); }
 
   #result-message {
     grid-column: 1 / -1;
     grid-row: 2;
     min-height: 1.5em;
-    font-size: 14px;
+    font-size: clamp(14px, 3.8vw, 17px);
     text-align: center;
   }
 
   #reset-btn {
     grid-column: 2;
     grid-row: 1;
+    min-height: 42px;
+    padding: 7px 13px;
+    font-size: 15px;
   }
 
   .buttons {
     width: 100%;
-    gap: 6px;
-    margin-bottom: 8px;
+    gap: 7px;
+    margin-bottom: 10px;
   }
 
   .buttons button {
-    min-height: 40px;
-    padding: 5px 2px;
-    font-size: 15px;
+    min-height: 48px;
+    padding: 7px 2px;
+    border-radius: 9px;
+    font-size: 18px;
   }
 
   canvas {
-    width: 100%;
-    border-radius: 8px;
+    width: calc(100vw - 20px);
+    max-width: none;
+    height: auto;
+    border-radius: 9px;
   }
 }
 
-/* 横向きなど高さが限られる画面 */
-@media (max-height: 600px) and (min-width: 481px) {
-  body {
-    justify-content: flex-start;
-    padding-top: 6px;
-    padding-bottom: 6px;
-  }
+@media (max-height: 650px) and (min-width: 601px) {
+  body { justify-content: flex-start; padding-top: 5px; padding-bottom: 5px; }
+  .header-bar { margin-bottom: 5px; }
+  .buttons { margin-bottom: 5px; }
+  canvas { width: min(100%, 440px); }
 }
