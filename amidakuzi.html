@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>アニメーションあみだおみくじ</title>
+  <style>
+    body {
+      font-family: "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background-color: #f9f9fb;
+      margin: 0;
+      padding: 12px 20px;
+      min-height: 100vh;
+      box-sizing: border-box;
+      color: #333;
+    }
+    /* タイトル・結果・作り直すボタンを横並びにするヘッダー */
+    .header-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 440px;
+      margin-bottom: 12px;
+      gap: 8px;
+    }
+    h1 {
+      font-size: 20px;
+      margin: 0;
+      white-space: nowrap;
+    }
+    #result-message {
+      font-size: 16px;
+      font-weight: bold;
+      color: #d63031;
+      text-align: center;
+      flex: 1;
+      white-space: nowrap;
+    }
+    .buttons {
+      display: flex;
+      gap: 44px;
+      margin-bottom: 8px;
+    }
+    button {
+      width: 66px;
+      height: 38px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      background-color: #ff6b6b;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      transition: background-color 0.2s, transform 0.1s;
+    }
+    button:hover:not(:disabled) {
+      background-color: #ee5253;
+      transform: translateY(-2px);
+    }
+    button:disabled {
+      background-color: #ccc;
+      cursor: not-allowed;
+    }
+    #reset-btn {
+      width: auto;
+      padding: 0 14px;
+      height: 36px;
+      font-size: 14px;
+      background-color: #576574;
+      white-space: nowrap;
+    }
+    #reset-btn:hover:not(:disabled) {
+      background-color: #222f3e;
+    }
+    canvas {
+      background-color: white;
+      border-radius: 12px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- タイトル・結果・作り直すボタンを横に配置 -->
+  <div class="header-bar">
+    <h1>あみだおみくじ</h1>
+    <div id="result-message">番号を選んでください</div>
+    <button id="reset-btn" onclick="initGame()">作り直す</button>
+  </div>
+  
+  <div class="buttons">
+    <button onclick="startGame(0)">1</button>
+    <button onclick="startGame(1)">2</button>
+    <button onclick="startGame(2)">3</button>
+    <button onclick="startGame(3)">4</button>
+  </div>
+
+  <!-- 1画面に収まりやすいよう高さを540に調整 -->
+  <canvas id="canvas" width="440" height="540"></canvas>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const resultMsg = document.getElementById('result-message');
+    const choiceButtons = document.querySelectorAll('.buttons button');
+
+    // 基本設定
+    const cols = 4;
+    const colX = new Array(55, 165, 275, 385);
+    const startY = 40;
+    const endY = 465; // 1画面に収まる高さに調整
+    const fallbackIcons = new Array('○', '△', '□', '☆');
+    const baseResults = new Array('1万円', '5千円', '千円', '5百円');
+
+    // ★ここに各列（1〜4列目）の画像パスまたはURLを指定してください
+    const iconUrls = new Array(
+      'icon1.png', // 1列目の画像
+      'icon2.png', // 2列目の画像
+      'icon3.png', // 3列目の画像
+      'icon4.png'  // 4列目の画像
+    );
+
+    // 画像の事前読み込み処理
+    const iconImages = iconUrls.map(url => {
+      const img = new Image();
+      img.src = url;
+      return img;
+    });
+
+    let bridges = new Array();
+    let results = new Array();
+    let isAnimating = false;
+    let currentX = colX[0];
+    let currentY = startY;
+    let currentCol = 0;
+    let targetCol = null;
+    let pathPoints = new Array();
+    let animationId = null;
+
+    // どの列から始めても全4列を通過するかチェックする関数
+    function visitsAllColumns(bridgeList) {
+      for (let start = 0; start < cols; start++) {
+        let col = start;
+        const visited = new Set([col]);
+        for (const b of bridgeList) {
+          if (b.col === col) {
+            col += 1;
+            visited.add(col);
+          } else if (b.col === col - 1) {
+            col -= 1;
+            visited.add(col);
+          }
+        }
+        if (visited.size < cols) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    // 初期化処理
+    function initGame() {
+      cancelAnimationFrame(animationId);
+      isAnimating = false;
+      currentCol = 0;
+      currentX = colX[0];
+      currentY = startY;
+      targetCol = null;
+      pathPoints = new Array();
+      resultMsg.textContent = '番号を選んでください';
+      choiceButtons.forEach(btn => btn.disabled = false);
+
+      // 結果の並び順を固定
+      results = [...baseResults];
+
+      // 全15段の横線を生成（78pxから25px間隔で15本）
+      const availableCols = new Array(0, 1, 2);
+      const totalSteps = 15;
+      const firstBridgeY = 78;
+      const stepGap = 25;
+
+      let valid = false;
+      while (!valid) {
+        bridges = new Array();
+        for (let i = 0; i < totalSteps; i++) {
+          const y = firstBridgeY + i * stepGap;
+          const chosenCol = availableCols[Math.floor(Math.random() * availableCols.length)];
+          bridges.push({ col: chosenCol, y: y });
+        }
+        valid = visitsAllColumns(bridges);
+      }
+
+      draw();
+    }
+
+    // ゲーム開始
+    function startGame(selectedCol) {
+      if (isAnimating) return;
+      isAnimating = true;
+      choiceButtons.forEach(btn => btn.disabled = true);
+      resultMsg.textContent = '抽選中...';
+
+      currentCol = selectedCol;
+      targetCol = null;
+      currentX = colX[currentCol];
+      currentY = startY;
+      pathPoints = new Array({ x: currentX, y: currentY });
+
+      animate();
+    }
+
+    // アニメーションループ
+    function animate() {
+      const speed = 1.5;
+
+      if (targetCol !== null) {
+        const targetX = colX[targetCol];
+        const dir = targetX > currentX ? 1 : -1;
+        currentX += dir * speed;
+
+        if ((dir === 1 && currentX >= targetX) || (dir === -1 && currentX <= targetX)) {
+          currentX = targetX;
+          currentCol = targetCol;
+          targetCol = null;
+          pathPoints.push({ x: currentX, y: currentY });
+        }
+      } else {
+        let nextY = currentY + speed;
+
+        const hitBridge = bridges.find(b => 
+          b.y > currentY && b.y <= nextY && 
+          (b.col === currentCol || b.col === currentCol - 1)
+        );
+
+        if (hitBridge) {
+          currentY = hitBridge.y;
+          pathPoints.push({ x: currentX, y: currentY });
+          targetCol = (hitBridge.col === currentCol) ? currentCol + 1 : currentCol - 1;
+        } else {
+          currentY = nextY;
+        }
+      }
+
+      draw();
+
+      if (currentY < endY || targetCol !== null) {
+        animationId = requestAnimationFrame(animate);
+      } else {
+        currentY = endY;
+        pathPoints.push({ x: currentX, y: endY });
+        draw();
+        isAnimating = false;
+        resultMsg.textContent = `結果：「${results[currentCol]}」`;
+      }
+    }
+
+    // 描画処理
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // 1. 縦線を描画
+      ctx.strokeStyle = '#dcdde1';
+      ctx.lineWidth = 4;
+      for (let i = 0; i < cols; i++) {
+        ctx.beginPath();
+        ctx.moveTo(colX[i], startY);
+        ctx.lineTo(colX[i], endY);
+        ctx.stroke();
+      }
+
+      // 2. 横線を描画（現在のY座標より上にあるものだけ表示）
+      ctx.strokeStyle = '#7f8fa6';
+      ctx.lineWidth = 4;
+      bridges.forEach(b => {
+        if (currentY >= b.y) {
+          ctx.beginPath();
+          ctx.moveTo(colX[b.col], b.y);
+          ctx.lineTo(colX[b.col + 1], b.y);
+          ctx.stroke();
+        }
+      });
+
+      // 3. 辿った軌跡（赤い線）を描画
+      if (pathPoints.length > 0) {
+        ctx.strokeStyle = '#ff6b6b';
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(pathPoints[0].x, pathPoints[0].y);
+        for (let i = 1; i < pathPoints.length; i++) {
+          ctx.lineTo(pathPoints[i].x, pathPoints[i].y);
+        }
+        ctx.lineTo(currentX, currentY);
+        ctx.stroke();
+      }
+
+      // 4. 下部のおみくじ結果を描画
+      ctx.font = 'bold 20px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#2f3640';
+      for (let i = 0; i < cols; i++) {
+        ctx.fillText(results[i], colX[i], endY + 45);
+      }
+
+      // 5. 現在位置のアイコンを描画
+      if (isAnimating || currentY === endY) {
+        let displayCol = currentCol;
+        if (targetCol !== null) {
+          const distCurrent = Math.abs(currentX - colX[currentCol]);
+          const distTarget = Math.abs(currentX - colX[targetCol]);
+          if (distTarget < distCurrent) {
+            displayCol = targetCol;
+          }
+        }
+
+        const img = iconImages[displayCol];
+        const iconSize = 56;
+
+        if (img && img.complete && img.naturalWidth > 0) {
+          ctx.drawImage(
+            img,
+            currentX - iconSize / 2,
+            currentY - iconSize / 2,
+            iconSize,
+            iconSize
+          );
+        } else {
+          const icon = fallbackIcons[displayCol];
+          ctx.fillStyle = '#fff';
+          ctx.beginPath();
+          ctx.arc(currentX, currentY, iconSize / 2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = '#ff6b6b';
+          ctx.stroke();
+
+          ctx.font = 'bold 30px sans-serif';
+          ctx.fillStyle = '#ff6b6b';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(icon, currentX, currentY + 1);
+          ctx.textBaseline = 'alphabetic';
+        }
+      }
+    }
+
+    // 初回起動
+    initGame();
+  </script>
+</body>
+</html>
