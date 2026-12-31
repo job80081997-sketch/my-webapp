@@ -109,24 +109,47 @@
       }
       results = iconOrder.map(iconIndex => baseResults[iconIndex]);
 
-      // 全25段の横線を生成
-      const availableCols = new Array(0, 1, 2, 3);
-      const totalSteps = 25;
+      // 各スタート位置の到達先が偏らないよう、まず5列の順列を一様に作る。
+      // 先頭20本は全列を必ず通過させる巡回パターン（結果は元に戻る）。
+      // 続く10本でランダムな順列を実現するため、全30本に変更。
+      const edgeSequence = [];
+      for (let repeat = 0; repeat < 5; repeat++) {
+        edgeSequence.push(0, 1, 2, 3);
+      }
+
+      // Fisher-Yatesで「開始列のラベル」を一様にシャッフル
+      const arrangement = [0, 1, 2, 3, 4];
+      for (let i = arrangement.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arrangement[i], arrangement[j]] = [arrangement[j], arrangement[i]];
+      }
+
+      // 現在の並びを目標の並びにする隣接交換列を作る（最大10回）
+      const working = [0, 1, 2, 3, 4];
+      const permutationEdges = [];
+      for (let target = 0; target < 5; target++) {
+        const at = working.indexOf(arrangement[target]);
+        for (let pos = at; pos > target; pos--) {
+          [working[pos - 1], working[pos]] = [working[pos], working[pos - 1]];
+          permutationEdges.push(pos - 1);
+        }
+      }
+
+      // 交換を2回ずつ追加しても並びは変わらない。合計10本に揃える。
+      while (permutationEdges.length < 10) {
+        const edge = Math.floor(Math.random() * 4);
+        permutationEdges.push(edge, edge);
+      }
+      edgeSequence.push(...permutationEdges);
+
+      const totalSteps = edgeSequence.length; // 30本
       const firstBridgeY = 78;
-      // 最後の横線が従来と同じ高さ付近に収まるよう間隔を自動調整
       const lastBridgeY = 428;
       const stepGap = (lastBridgeY - firstBridgeY) / (totalSteps - 1);
-
-      let valid = false;
-      while (!valid) {
-        bridges = new Array();
-        for (let i = 0; i < totalSteps; i++) {
-          const y = firstBridgeY + i * stepGap;
-          const chosenCol = availableCols[Math.floor(Math.random() * availableCols.length)];
-          bridges.push({ col: chosenCol, y: y });
-        }
-        valid = visitsAllColumns(bridges);
-      }
+      bridges = edgeSequence.map((col, i) => ({
+        col,
+        y: firstBridgeY + i * stepGap
+      }));
 
       draw();
     }
