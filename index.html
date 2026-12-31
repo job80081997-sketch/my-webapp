@@ -38,7 +38,9 @@
     const startY = 40;
     const endY = 465; // 1画面に収まる高さに調整
     const fallbackIcons = new Array('○', '△', '□', '☆', '◇');
+    // アイコンと賞金の対応（icon1.png＝1万円、icon2.png＝7千円…）
     const baseResults = new Array('1万円', '7千円', '5千円', '3千円', '千円');
+    let iconOrder = [0, 1, 2, 3, 4];
 
     // ★ここに各列（1〜5列目）の画像パスまたはURLを指定してください
     const iconUrls = new Array(
@@ -99,12 +101,17 @@
       resultMsg.textContent = '番号を選んでください';
       choiceButtons.forEach(btn => btn.disabled = false);
 
-      // 結果の並び順を固定
-      results = [...baseResults];
+      // アイコンと賞金をセットでシャッフルし、対応関係を維持する
+      iconOrder = [0, 1, 2, 3, 4];
+      for (let i = iconOrder.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [iconOrder[i], iconOrder[j]] = [iconOrder[j], iconOrder[i]];
+      }
+      results = iconOrder.map(iconIndex => baseResults[iconIndex]);
 
-      // 全20段の横線を生成（横移動の機会を約5回分追加）
+      // 全25段の横線を生成
       const availableCols = new Array(0, 1, 2, 3);
-      const totalSteps = 20;
+      const totalSteps = 25;
       const firstBridgeY = 78;
       // 最後の横線が従来と同じ高さ付近に収まるよう間隔を自動調整
       const lastBridgeY = 428;
@@ -245,7 +252,7 @@
           }
         }
 
-        const img = iconImages[displayCol];
+        const img = iconImages[iconOrder[displayCol]];
         const iconSize = 100;
 
         if (img && img.complete && img.naturalWidth > 0) {
@@ -257,7 +264,7 @@
             iconSize
           );
         } else {
-          const icon = fallbackIcons[displayCol];
+          const icon = fallbackIcons[iconOrder[displayCol]];
           ctx.fillStyle = '#fff';
           ctx.beginPath();
           ctx.arc(currentX, currentY, iconSize / 2, 0, Math.PI * 2);
